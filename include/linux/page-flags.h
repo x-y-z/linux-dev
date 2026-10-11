@@ -101,7 +101,7 @@ enum pageflags {
 	PG_owner_2,		/* Owner use. If pagecache, fs may use */
 	PG_arch_1,
 	PG_reserved,
-	PG_folio,		/* Do not use: reserved for folio identification */
+	PG_folio,		/* Page belongs to an rmappable folio */
 	PG_private_2,		/* If pagecache, has fs aux data */
 	PG_reclaim,		/* To be reclaimed asap */
 	PG_swapbacked,		/* Page is backed by RAM/swap */
@@ -568,6 +568,7 @@ FOLIO_FLAG(swapbacked, FOLIO_HEAD_PAGE)
 	__FOLIO_CLEAR_FLAG(swapbacked, FOLIO_HEAD_PAGE)
 	__FOLIO_SET_FLAG(swapbacked, FOLIO_HEAD_PAGE)
 
+__PAGEFLAG(Folio, folio, PF_ANY)
 /*
  * Private page markings that may be used by the filesystem that owns the page
  * for its own purposes.
