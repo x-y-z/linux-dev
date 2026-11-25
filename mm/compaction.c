@@ -1891,6 +1891,10 @@ again:
 	set_page_refcounted(&dst->page);
 	cc->nr_freepages -= 1 << order;
 	cc->nr_migratepages -= 1 << order;
+
+	if (page_has_movable_ops(&src->page))
+		return page_folio(&dst->page);
+
 	return page_rmappable_folio(&dst->page);
 }
 
