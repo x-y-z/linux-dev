@@ -267,7 +267,7 @@ void __meminit section_vmemmap_optimization_disable(unsigned long start,
 #endif
 
 static __meminit void *vmemmap_alloc_pte(unsigned long pfn, int node,
-		struct vmem_altmap *altmap)
+		struct vmem_altmap *altmap, bool is_folio)
 {
 	struct zone *zone;
 	struct page *page;
@@ -286,7 +286,7 @@ static __meminit void *vmemmap_alloc_pte(unsigned long pfn, int node,
 	 * used. Obtain ZONE_DEVICE directly from the node instead.
 	 */
 	zone = slab_is_available() ? device_zone(node) : pfn_to_zone(pfn, node);
-	page = vmemmap_shared_tail_page(order, zone, false);
+	page = vmemmap_shared_tail_page(order, zone, is_folio);
 	if (!page)
 		return NULL;
 
@@ -314,7 +314,7 @@ static __meminit void *vmemmap_alloc_pte(unsigned long pfn, int node,
 }
 
 static pte_t * __meminit vmemmap_pte_populate(pmd_t *pmd, unsigned long addr, int node,
-		struct vmem_altmap *altmap)
+		struct vmem_altmap *altmap, bool is_folio)
 {
 	pte_t *pte = pte_offset_kernel(pmd, addr);
 	unsigned long pfn = page_to_pfn((struct page *)addr);
@@ -322,7 +322,7 @@ static pte_t * __meminit vmemmap_pte_populate(pmd_t *pmd, unsigned long addr, in
 
 	if (pte_none(ptep_get(pte))) {
 		pte_t entry;
-		void *p = vmemmap_alloc_pte(pfn, node, altmap);
+		void *p = vmemmap_alloc_pte(pfn, node, altmap, is_folio);
 
 		if (!p)
 			return NULL;
@@ -391,11 +391,20 @@ static pgd_t * __meminit vmemmap_pgd_populate(unsigned long addr, int node)
 int __meminit vmemmap_populate_basepages(unsigned long start, unsigned long end,
 					 int node, struct vmem_altmap *altmap)
 {
+	bool is_folio = false;
 	pgd_t *pgd;
 	p4d_t *p4d;
 	pud_t *pud;
 	pmd_t *pmd;
 	pte_t *pte;
+
+	/* check if pages from this section need PG_folio set */
+	if (start < end && slab_is_available()) {
+		unsigned long pfn = page_to_pfn((struct page *)start);
+
+		if (pfn_to_section_compound_order(pfn))
+			is_folio = pfn_is_pgmap_folio(pfn);
+	}
 
 	for (unsigned long addr = start; addr < end; addr += PAGE_SIZE) {
 		pgd = vmemmap_pgd_populate(addr, node);
@@ -410,7 +419,7 @@ int __meminit vmemmap_populate_basepages(unsigned long start, unsigned long end,
 		pmd = vmemmap_pmd_populate(pud, addr, node);
 		if (!pmd)
 			return -ENOMEM;
-		pte = vmemmap_pte_populate(pmd, addr, node, altmap);
+		pte = vmemmap_pte_populate(pmd, addr, node, altmap, is_folio);
 		if (!pte)
 			return -ENOMEM;
 		vmemmap_verify(pte, node, addr, addr + PAGE_SIZE);

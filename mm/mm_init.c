@@ -1069,6 +1069,8 @@ static void __ref __init_zone_device_page(struct page *page, unsigned long pfn,
 		break;
 
 	case MEMORY_DEVICE_GENERIC:
+		if (pgmap->flags & PGMAP_FOLIO)
+			__SetPageFolio(page);
 		break;
 	}
 }

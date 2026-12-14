@@ -20,6 +20,7 @@
 #include <linux/memory.h>
 #include <linux/kfence.h>
 #include <linux/vmemmap-optimization.h>
+#include <linux/memremap.h>
 
 #include <asm/pgalloc.h>
 #include <asm/mmu_context.h>
@@ -1239,7 +1240,8 @@ static int __meminit vmemmap_populate_compound_pages(unsigned long start_pfn,
 	struct page *tail_page;
 	unsigned int order = pfn_to_section_compound_order(start_pfn);
 
-	tail_page = vmemmap_shared_tail_page(order, device_zone(node), false);
+	tail_page = vmemmap_shared_tail_page(order, device_zone(node),
+					     pfn_is_pgmap_folio(start_pfn));
 	if (!tail_page)
 		return -ENOMEM;
 
