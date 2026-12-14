@@ -1239,7 +1239,7 @@ static int __meminit vmemmap_populate_compound_pages(unsigned long start_pfn,
 	struct page *tail_page;
 	unsigned int order = pfn_to_section_compound_order(start_pfn);
 
-	tail_page = vmemmap_shared_tail_page(order, device_zone(node));
+	tail_page = vmemmap_shared_tail_page(order, device_zone(node), false);
 	if (!tail_page)
 		return -ENOMEM;
 

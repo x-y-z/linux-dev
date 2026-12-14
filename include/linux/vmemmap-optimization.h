@@ -76,7 +76,8 @@ static inline unsigned int pfn_to_section_compound_order(unsigned long pfn)
 	return section_compound_order(__pfn_to_section(pfn));
 }
 
-struct page *vmemmap_shared_tail_page(unsigned int order, struct zone *zone);
+struct page *vmemmap_shared_tail_page(unsigned int order, struct zone *zone,
+		bool set_pg_folio);
 void section_vmemmap_optimization_disable(unsigned long start, unsigned long end);
 #else
 static inline unsigned int section_compound_order(const struct mem_section *section)
@@ -105,7 +106,7 @@ static inline unsigned int pfn_to_section_compound_order(unsigned long pfn)
 }
 
 static inline struct page *vmemmap_shared_tail_page(unsigned int order,
-						    struct zone *zone)
+		struct zone *zone, bool set_pg_folio)
 {
 	return NULL;
 }

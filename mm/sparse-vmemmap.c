@@ -163,17 +163,19 @@ static void * __meminit vmemmap_alloc_block_zero(unsigned long size, int node)
 
 #ifdef CONFIG_VMEMMAP_OPTIMIZATION
 #define VMEMMAP_OPTIMIZATION_NR_ORDERS	(MAX_FOLIO_ORDER - VMEMMAP_OPTIMIZATION_MIN_ORDER + 1)
+/* one for pages without PG_folio, the other for pages with PG_folio */
+#define VMEMMAP_OPTIMIZATION_NR_TAILS	(2 * VMEMMAP_OPTIMIZATION_NR_ORDERS)
 
 static __ref struct page **vmemmap_tails(struct zone *zone)
 {
-	const size_t size = array_size(VMEMMAP_OPTIMIZATION_NR_ORDERS,
+	const size_t size = array_size(VMEMMAP_OPTIMIZATION_NR_TAILS,
 				       sizeof(*zone->vmemmap_tails));
 	struct page **pages = READ_ONCE(zone->vmemmap_tails);
 
 	if (pages)
 		return pages;
 
-	pages = slab_is_available() ? kzalloc_objs(*pages, VMEMMAP_OPTIMIZATION_NR_ORDERS) :
+	pages = slab_is_available() ? kzalloc_objs(*pages, VMEMMAP_OPTIMIZATION_NR_TAILS) :
 		memblock_alloc(size, __alignof__(*pages));
 	if (!pages)
 		return NULL;
@@ -189,14 +191,25 @@ static __ref struct page **vmemmap_tails(struct zone *zone)
 	return pages;
 }
 
-struct page __ref *vmemmap_shared_tail_page(unsigned int order, struct zone *zone)
+/*
+ * vmemmap_shared_tail_page() allocates and sets up shared page templates
+ * per order:
+ * the first half for pages without PG_folio,
+ * the second for pages with PG_folio.
+ */
+struct page __ref *vmemmap_shared_tail_page(unsigned int order, struct zone *zone,
+		bool set_pg_folio)
 {
-	const unsigned int idx = order - VMEMMAP_OPTIMIZATION_MIN_ORDER;
+	unsigned int idx = order - VMEMMAP_OPTIMIZATION_MIN_ORDER;
 	struct page *page, **pages;
 	void *addr;
 
 	if (WARN_ON_ONCE(idx >= VMEMMAP_OPTIMIZATION_NR_ORDERS))
 		return NULL;
+
+	/* second template for pages with PG_folio */
+	if (set_pg_folio)
+		idx += VMEMMAP_OPTIMIZATION_NR_ORDERS;
 
 	pages = vmemmap_tails(zone);
 	if (!pages)
@@ -218,6 +231,8 @@ struct page __ref *vmemmap_shared_tail_page(unsigned int order, struct zone *zon
 		set_page_zone(page, zone_idx(zone));
 		if (zone_is_zone_device(zone))
 			__SetPageReserved(page);
+		if (set_pg_folio)
+			__SetPageFolio(page);
 		prep_compound_tail(page, NULL, order);
 	}
 
@@ -271,7 +286,7 @@ static __meminit void *vmemmap_alloc_pte(unsigned long pfn, int node,
 	 * used. Obtain ZONE_DEVICE directly from the node instead.
 	 */
 	zone = slab_is_available() ? device_zone(node) : pfn_to_zone(pfn, node);
-	page = vmemmap_shared_tail_page(order, zone);
+	page = vmemmap_shared_tail_page(order, zone, false);
 	if (!page)
 		return NULL;
 

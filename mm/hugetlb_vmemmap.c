@@ -240,7 +240,7 @@ static inline unsigned long folio_vmemmap_size(const struct folio *folio)
 
 static inline struct page *folio_vmemmap_shared_tail_page(const struct folio *folio)
 {
-	return vmemmap_shared_tail_page(folio_order(folio), folio_zone(folio));
+	return vmemmap_shared_tail_page(folio_order(folio), folio_zone(folio), false);
 }
 
 static int vmemmap_optimize_pte(pte_t *pte, unsigned long addr,
