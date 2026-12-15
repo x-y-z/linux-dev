@@ -2078,6 +2078,9 @@ static inline int folio_large_mapcount(const struct folio *folio)
  * For ordindary folios, each user page table entry (PTE/PMD/PUD/...) counts
  * exactly once.
  *
+ * For non-rmappable folios other than hugetlb folios, user mappings are not
+ * tracked.
+ *
  * For hugetlb folios, each abstracted "hugetlb" user page table entry that
  * references the entire folio counts exactly once, even when such special
  * page table entries are comprised of multiple ordinary page table entries.
@@ -2085,7 +2088,7 @@ static inline int folio_large_mapcount(const struct folio *folio)
  * Will report 0 for pages which cannot be mapped into userspace, such as
  * slab, page tables and similar.
  *
- * Return: The number of times this folio is mapped.
+ * Return: The number of tracked user mappings of this folio.
  */
 static inline int folio_mapcount(const struct folio *folio)
 {
@@ -2104,7 +2107,11 @@ static inline int folio_mapcount(const struct folio *folio)
  * folio_mapped - Is this folio mapped into userspace?
  * @folio: The folio.
  *
- * Return: True if any page in this folio is referenced by user page tables.
+ * User mappings of non-rmappable folios other than hugetlb folios are not
+ * tracked and this function returns false for them.
+ *
+ * Return: True if any page in this folio has a tracked mapping in user page
+ * tables.
  */
 static inline bool folio_mapped(const struct folio *folio)
 {
